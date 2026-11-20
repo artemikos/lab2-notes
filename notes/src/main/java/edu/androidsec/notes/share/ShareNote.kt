@@ -1,7 +1,9 @@
 package edu.androidsec.notes.share
 
+import android.content.ClipData
 import android.content.Context
-import android.widget.Toast
+import android.content.Intent
+import androidx.core.content.FileProvider
 import edu.androidsec.notes.domain.Note
 import java.io.File
 
@@ -31,8 +33,26 @@ object ShareNote {
     const val AUTHORITY = "edu.androidsec.notes.files"
 
     fun shareNoteAsFile(context: Context, note: Note): File {
+        // 1. Экспортируем заметку в файл
         val file = NoteExporter.export(context, note)
-        Toast.makeText(context, "TODO(ipc-5): отправить ${file.name} через FileProvider", Toast.LENGTH_SHORT).show()
+
+        // 2. Получаем безопасный content:// URI через FileProvider
+        val uri = FileProvider.getUriForFile(context, AUTHORITY, file)
+
+        // 3. Собираем интент для отправки
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain" // тип файла
+            putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newRawUri(null, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) // временное право на чтение
+        }
+
+        // 4. Запускаем через chooser, чтобы пользователь выбрал приложение
+        val chooser = Intent.createChooser(intent, "Поделиться заметкой").apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(chooser)
+
         return file
     }
 }

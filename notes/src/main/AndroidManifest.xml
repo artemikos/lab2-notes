@@ -20,6 +20,9 @@
     <!-- TODO(ipc-6): объявите здесь собственное разрешение
          edu.androidsec.notes.permission.READ_NOTES с protectionLevel="signature"
          (см. TitlesProvider.kt). -->
+    <permission
+        android:name="edu.androidsec.notes.permission.READ_NOTES"
+        android:protectionLevel="signature" />
 
     <application
         android:name=".NotesApp"
@@ -65,10 +68,24 @@
 
         <!-- TODO(ipc-5): объявите androidx.core.content.FileProvider с authority
              edu.androidsec.notes.files (см. ShareNote.kt). -->
-
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="edu.androidsec.notes.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
         <!-- TODO(ipc-6): объявите провайдер .provider.TitlesProvider с authority
              edu.androidsec.notes.provider, защищённый signature-разрешением
              (см. TitlesProvider.kt). -->
+        <provider
+            android:name=".provider.TitlesProvider"
+            android:authorities="edu.androidsec.notes.provider"
+            android:exported="true"
+            android:readPermission="edu.androidsec.notes.permission.READ_NOTES"
+            android:writePermission="edu.androidsec.notes.permission.READ_NOTES" />
     </application>
 
 </manifest>
