@@ -2,8 +2,13 @@ package edu.androidsec.notes.provider
 
 import android.content.ContentProvider
 import android.content.ContentValues
+import android.content.UriMatcher
 import android.database.Cursor
+import android.database.MatrixCursor
 import android.net.Uri
+import android.os.Binder
+import android.util.Log
+import edu.androidsec.notes.appContainer
 
 /**
  * TODO(ipc-6): провайдер заголовков «для своих».
@@ -30,6 +35,10 @@ import android.net.Uri
  */
 class TitlesProvider : ContentProvider() {
 
+    private val matcher = UriMatcher(UriMatcher.NO_MATCH).apply {
+        addURI(AUTHORITY, PATH_NOTES, MATCH_NOTES)
+    }
+
     override fun onCreate(): Boolean = true
 
     override fun query(
@@ -38,20 +47,43 @@ class TitlesProvider : ContentProvider() {
         selection: String?,
         selectionArgs: Array<out String>?,
         sortOrder: String?,
-    ): Cursor? = null
+    ): Cursor? {
+        // Логируем, кто к нам пришел
+        Log.i(TAG, "Query from UID: ${Binder.getCallingUid()}, package: ${callingPackage}")
+
+        return when (matcher.match(uri)) {
+            MATCH_NOTES -> {
+                val notes = requireContext().appContainer.database.noteDao().titlesBlocking()
+
+                // Формируем курсор только с двумя колонками
+                val cursor = MatrixCursor(arrayOf("_id", COLUMN_TITLE))
+                notes.forEach { note ->
+                    cursor.addRow(arrayOf<Any?>(note.id, note.title))
+                }
+                cursor
+            }
+            else -> throw IllegalArgumentException("Unknown URI: $uri")
+        }
+    }
 
     override fun getType(uri: Uri): String? = null
 
-    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+    override fun insert(uri: Uri, values: ContentValues?): Uri? {
+        throw UnsupportedOperationException("TitlesProvider is read-only")
+    }
 
     override fun update(
         uri: Uri,
         values: ContentValues?,
         selection: String?,
         selectionArgs: Array<out String>?,
-    ): Int = 0
+    ): Int {
+        throw UnsupportedOperationException("TitlesProvider is read-only")
+    }
 
-    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
+    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int {
+        throw UnsupportedOperationException("TitlesProvider is read-only")
+    }
 
     companion object {
         const val TAG = "TitlesProvider"
@@ -59,5 +91,6 @@ class TitlesProvider : ContentProvider() {
         const val PERMISSION = "edu.androidsec.notes.permission.READ_NOTES"
         const val PATH_NOTES = "notes"
         const val COLUMN_TITLE = "title"
+        private const val MATCH_NOTES = 1
     }
 }
