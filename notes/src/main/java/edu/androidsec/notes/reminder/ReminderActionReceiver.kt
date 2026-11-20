@@ -3,6 +3,9 @@ package edu.androidsec.notes.reminder
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
+import androidx.core.app.NotificationManagerCompat
+import edu.androidsec.notes.appContainer
 
 /**
  * TODO(ipc-4): ресивер кнопки «Готово» в уведомлении.
@@ -25,6 +28,15 @@ import android.content.Intent
 class ReminderActionReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != ACTION_DONE) return
+
+        val noteId = intent.getLongExtra(EXTRA_NOTE_ID, -1L)
+        if (noteId == -1L) return
+
+        Log.i(TAG, "DONE received for note $noteId")
+
+        NotificationManagerCompat.from(context).cancel(noteId.toInt())
+        context.appContainer.reminderScheduler.cancel(noteId)
     }
 
     companion object {

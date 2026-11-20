@@ -59,6 +59,9 @@
 
         <!-- TODO(ipc-4): объявите ресивер .reminder.ReminderActionReceiver, закрытый для других
              приложений (см. ReminderActionReceiver.kt). -->
+        <receiver
+            android:name=".reminder.ReminderActionReceiver"
+            android:exported="false" />
 
         <!-- TODO(ipc-5): объявите androidx.core.content.FileProvider с authority
              edu.androidsec.notes.files (см. ShareNote.kt). -->

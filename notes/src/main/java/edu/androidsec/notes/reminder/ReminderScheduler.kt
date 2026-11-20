@@ -9,6 +9,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import android.app.PendingIntent
+import android.content.Intent
+import edu.androidsec.notes.MainActivity
+import edu.androidsec.notes.deeplink.NoteDeepLink
 
 /**
  * Планировщик напоминаний. Для лабораторной достаточно задержки в корутине уровня процесса:
@@ -56,12 +60,38 @@ class ReminderScheduler(
             return
         }
 
+        // 1. Интент на открытие заметки (клик по уведомлению)
+        val contentIntent = Intent(context, MainActivity::class.java).apply {
+            action = Intent.ACTION_VIEW
+            data = NoteDeepLink.uriFor(noteId)
+        }
+        val contentPendingIntent = PendingIntent.getActivity(
+            context,
+            noteId.toInt(), // requestCode
+            contentIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        // 2. Интент на кнопку "Готово"
+        val actionIntent = Intent(context, ReminderActionReceiver::class.java).apply {
+            action = ReminderActionReceiver.ACTION_DONE
+            putExtra(ReminderActionReceiver.EXTRA_NOTE_ID, noteId)
+        }
+        val actionPendingIntent = PendingIntent.getBroadcast(
+            context,
+            noteId.toInt(), // requestCode
+            actionIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.reminder_notification_title))
             .setContentText(title)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
+            .setContentIntent(contentPendingIntent) // Добавили клик
+            .addAction(0, context.getString(R.string.reminder_action_done), actionPendingIntent) // Добавили кнопку
             .build()
 
         NotificationManagerCompat.from(context).notify(noteId.toInt(), notification)
