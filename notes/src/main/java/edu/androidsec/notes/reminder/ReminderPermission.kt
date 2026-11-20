@@ -2,10 +2,18 @@ package edu.androidsec.notes.reminder
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import android.widget.Toast
-import androidx.compose.runtime.Composable
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 
@@ -30,14 +38,96 @@ import androidx.core.content.ContextCompat
  * и строки `permission_*` из `res/values/strings.xml`.
  * Не забудьте `<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>` (ipc-1).
  *
- * Сейчас это заглушка: показывает Toast и ничего не запрашивает.
  */
 @Composable
 fun rememberNotificationPermission(onGranted: () -> Unit): () -> Unit {
     val context = LocalContext.current
-    return {
-        Toast.makeText(context, "TODO(ipc-2): запрос разрешения на уведомления", Toast.LENGTH_SHORT).show()
+    var showRationaleDialog by remember { mutableStateOf(false) }
+    var showSettingsDialog by remember { mutableStateOf(false) }
+
+    // Лаунчер для системного диалога
+    val launcher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            onGranted()
+        } else {
+            // Если отказали, проверяем, не заблокировал ли пользователь навсегда
+            val activity = context as? android.app.Activity
+            if (activity != null && !activity.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+                showSettingsDialog = true
+            } else {
+                Toast.makeText(context, "Без разрешения напоминания не будут показаны", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
+
+    val requestPermission = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (context.hasNotificationPermission()) {
+                onGranted()
+            } else {
+                val activity = context as? android.app.Activity
+                if (activity != null && activity.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+                    showRationaleDialog = true
+                } else {
+                    launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+        } else {
+            onGranted()
+        }
+    }
+
+    // Диалог с объяснением (Rationale)
+    if (showRationaleDialog) {
+        AlertDialog(
+            onDismissRequest = { showRationaleDialog = false },
+            title = { Text("Зачем нужно разрешение?") },
+            text = { Text("Разрешение на уведомления нужно для того, чтобы напоминать вам о заметках.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showRationaleDialog = false
+                    launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }) {
+                    Text("Понятно")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRationaleDialog = false }) {
+                    Text("Отмена")
+                }
+            }
+        )
+    }
+
+    // Диалог с предложением зайти в настройки
+    if (showSettingsDialog) {
+        AlertDialog(
+            onDismissRequest = { showSettingsDialog = false },
+            title = { Text("Уведомления отключены") },
+            text = { Text("Вы отклонили разрешение. Включите уведомления в настройках приложения, чтобы получать напоминания.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showSettingsDialog = false
+                    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                        data = Uri.parse("package:${context.packageName}")
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(intent)
+                }) {
+                    Text("Настройки")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSettingsDialog = false }) {
+                    Text("Отмена")
+                }
+            }
+        )
+    }
+
+    return requestPermission
 }
 
 /** Есть ли у приложения право показывать уведомления (до API 33 — всегда). */
