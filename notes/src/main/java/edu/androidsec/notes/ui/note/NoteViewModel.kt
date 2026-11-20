@@ -26,6 +26,7 @@ data class NoteUiState(
     val title: String = "",
     val body: String = "",
     val photoPath: String? = null,
+    val isNotFound: Boolean = false,
 ) {
     val isNew: Boolean get() = noteId == 0L
 
@@ -68,7 +69,8 @@ class NoteViewModel(
                 // создаст запись с чужим id. Нужно показать сообщение «Заметка не найдена»
                 // (строки note_not_found* уже есть) и не дать редактировать несуществующую запись.
                 // Потребуется поле в NoteUiState и ветка в NoteScreen.
-                _uiState.update { it.copy(isLoading = false) }
+                _uiState.update { it.copy(isLoading = false, isNotFound = true) }
+                _events.send(NoteEvent.Message(R.string.note_not_found))
                 return@launch
             }
             _uiState.update {
@@ -87,6 +89,7 @@ class NoteViewModel(
     fun onBodyChange(value: String) = _uiState.update { it.copy(body = value) }
 
     fun save() {
+        if (_uiState.value.isNotFound) return
         viewModelScope.launch {
             val id = repository.save(_uiState.value.toNote())
             _uiState.update { it.copy(noteId = id) }

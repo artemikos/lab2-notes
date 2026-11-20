@@ -47,6 +47,14 @@
             </intent-filter>
 
             <!-- TODO(ipc-3): intent-filter для deep link notes://note/<id> (см. NoteDeepLink.kt). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="notes"
+                    android:host="note" />
+            </intent-filter>
         </activity>
 
         <!-- TODO(ipc-4): объявите ресивер .reminder.ReminderActionReceiver, закрытый для других

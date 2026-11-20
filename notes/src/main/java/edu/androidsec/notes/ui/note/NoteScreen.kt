@@ -128,6 +128,16 @@ private fun NoteContent(
         ) {
             when {
                 state.isLoading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                state.isNotFound -> Column(
+                    modifier = Modifier.fillMaxSize().padding(16.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = stringResource(R.string.note_not_found),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
                 else -> Column(
                     modifier = Modifier
                         .fillMaxSize()

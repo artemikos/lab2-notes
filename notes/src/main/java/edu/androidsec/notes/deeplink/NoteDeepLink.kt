@@ -43,6 +43,22 @@ object NoteDeepLink {
     fun uriFor(noteId: Long): Uri = "$SCHEME://$HOST/$noteId".toUri()
 
     fun parse(intent: Intent?): IncomingNote {
-        return IncomingNote.None
+        val data = intent?.data ?: return IncomingNote.None
+
+        if (data.scheme != SCHEME || data.host != HOST) {
+            return IncomingNote.None
+        }
+
+        val segments = data.pathSegments
+        if (segments.size != 1) {
+            return IncomingNote.Invalid
+        }
+
+        val id = segments[0].toLongOrNull()
+        return if (id != null && id > 0) {
+            IncomingNote.Open(id)
+        } else {
+            IncomingNote.Invalid
+        }
     }
 }
