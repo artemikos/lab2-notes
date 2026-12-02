@@ -22,6 +22,29 @@ interface NoteDao {
     @Query("DELETE FROM notes WHERE id = :id")
     suspend fun deleteById(id: Long)
 
+    @Query(
+        "SELECT * FROM notes " +
+            "WHERE title LIKE '%' || :pattern || '%' ESCAPE '\\' " +
+            "OR body LIKE '%' || :pattern || '%' ESCAPE '\\' " +
+            "ORDER BY title COLLATE NOCASE ASC, id ASC"
+    )
+    fun searchByTitle(pattern: String): Flow<List<NoteEntity>>
+
+    @Query(
+        "SELECT * FROM notes " +
+            "WHERE title LIKE '%' || :pattern || '%' ESCAPE '\\' " +
+            "OR body LIKE '%' || :pattern || '%' ESCAPE '\\' " +
+            "ORDER BY updated_at DESC, id DESC"
+    )
+    fun searchNewest(pattern: String): Flow<List<NoteEntity>>
+
+    @Query(
+        "SELECT * FROM notes " +
+            "WHERE title LIKE '%' || :pattern || '%' ESCAPE '\\' " +
+            "OR body LIKE '%' || :pattern || '%' ESCAPE '\\' " +
+            "ORDER BY updated_at ASC, id ASC"
+    )
+    fun searchOldest(pattern: String): Flow<List<NoteEntity>>
     /**
      * Синхронный запрос заголовков: вызывается из `ContentProvider.query()`,
      * который работает в binder-потоке, а не в главном.

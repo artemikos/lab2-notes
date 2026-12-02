@@ -15,6 +15,7 @@ import edu.androidsec.notes.deeplink.IncomingNote
 import edu.androidsec.notes.ui.list.NotesListScreen
 import edu.androidsec.notes.ui.note.NoteScreen
 import kotlinx.coroutines.flow.StateFlow
+import edu.androidsec.notes.ui.search.SearchScreen
 
 /**
  * Граф навигации. [incoming] — результат разбора входящего интента Activity
@@ -49,6 +50,12 @@ fun NotesNavHost(
         composable<ListRoute> {
             NotesListScreen(
                 onOpenNote = { id -> navController.navigate(NoteRoute(id)) },
+                onSearch = { navController.navigate(SearchRoute) },)
+        }
+        composable<SearchRoute> {
+            SearchScreen(
+                onOpenNote = { id -> navController.navigate(NoteRoute(id)) },
+                onBack = { navController.popBackStack() },
             )
         }
         composable<NoteRoute> { entry ->
