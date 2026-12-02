@@ -86,6 +86,7 @@ class NoteViewModel(
     fun onTitleChange(value: String) = _uiState.update { it.copy(title = value) }
     fun onBodyChange(value: String) = _uiState.update { it.copy(body = value) }
     fun onTagsChange(value: String) = _uiState.update { it.copy(tags = value) }
+    fun onSecretChange(value: Boolean) = _uiState.update { it.copy(isSecret = value) }
     fun save() {
         if (_uiState.value.isNotFound) return
         viewModelScope.launch {
@@ -124,7 +125,7 @@ class NoteViewModel(
     fun scheduleReminder() {
         val state = _uiState.value
         if (state.isNew) return
-        reminderScheduler.schedule(state.noteId, state.title)
+        reminderScheduler.schedule(state.noteId, state.title, state.isSecret)
         _events.trySend(NoteEvent.Message(R.string.reminder_scheduled))
     }
 

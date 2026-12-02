@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -42,6 +41,7 @@ import edu.androidsec.notes.R
 import edu.androidsec.notes.appContainer
 import edu.androidsec.notes.data.NoteSort
 import edu.androidsec.notes.domain.Note
+import androidx.compose.material.icons.filled.Lock
 
 @Composable
 fun SearchScreen(onOpenNote: (Long) -> Unit, onBack: () -> Unit) {
@@ -130,7 +130,10 @@ private fun SearchContent(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                if (note.body.isNotBlank()) {
+                                if (note.isSecret) {
+                                    Icon(Icons.Filled.Lock, contentDescription = stringResource(R.string.note_secret_label))
+                                }
+                                if (!note.isSecret && note.body.isNotBlank()) {
                                     Text(note.body, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
                             }

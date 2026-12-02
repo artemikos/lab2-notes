@@ -60,6 +60,18 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
+import android.app.Activity
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.ContextWrapper
+import android.os.Build
+import android.os.PersistableBundle
+import android.view.WindowManager
+
+import androidx.compose.material3.Switch
+import androidx.compose.runtime.DisposableEffect
 
 @Composable
 fun NoteScreen(
@@ -82,7 +94,15 @@ fun NoteScreen(
     }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-
+    val window = context.findActivity()?.window
+    DisposableEffect(window, state.isSecret) {
+        if (state.isSecret) {
+            window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+    }
     val requestNotificationPermission =
         rememberNotificationPermission(onGranted = viewModel::scheduleReminder)
 
@@ -137,6 +157,8 @@ fun NoteScreen(
         onTitleChange = viewModel::onTitleChange,
         onBodyChange = viewModel::onBodyChange,
         onTagsChange = viewModel::onTagsChange,
+        onSecretChange = viewModel::onSecretChange,
+        onCopyText = { copyNoteText(context, state.title, state.body) },
         onAttachPhoto = pickPhoto,
         onRemovePhoto = viewModel::removePhoto,
         onSave = viewModel::save,
@@ -157,6 +179,8 @@ private fun NoteContent(
     onTitleChange: (String) -> Unit,
     onBodyChange: (String) -> Unit,
     onTagsChange: (String) -> Unit,
+    onSecretChange: (Boolean) -> Unit,
+    onCopyText: () -> Unit,
     onAttachPhoto: () -> Unit,
     onRemovePhoto: () -> Unit,
     onSave: () -> Unit,
@@ -314,6 +338,10 @@ private fun NoteContent(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.note_secret_label), modifier = Modifier.weight(1f))
+                        Switch(checked = state.isSecret, onCheckedChange = onSecretChange)
+                    }
 
                     state.photoPath?.let { NotePhoto(path = it, photoStore = photoStore) }
 
@@ -327,10 +355,17 @@ private fun NoteContent(
                     Button(onClick = onSave, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.note_save))
                     }
+                    OutlinedButton(
+                        onClick = onCopyText,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("⧉")
+                        Text(stringResource(R.string.note_copy_text))
+                    }
                     OutlinedButton(onClick = onRemind, enabled = !state.isNew, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.note_remind))
                     }
-                    OutlinedButton(onClick = onShare, enabled = !state.isNew, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = onShare, enabled = !state.isNew && !state.isSecret, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.note_share))
                     }
                     if (state.isNew) {
@@ -365,4 +400,22 @@ private fun NotePhoto(path: String, photoStore: PhotoStore) {
                 .height(220.dp),
         )
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+private fun copyNoteText(context: Context, title: String, body: String) {
+    val text = listOf(title, body).filter { it.isNotBlank() }.joinToString("\n")
+    val clip = ClipData.newPlainText(context.getString(R.string.note_copy_label), text)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        clip.description.extras = PersistableBundle().apply {
+            putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+        }
+    }
+    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+    Toast.makeText(context, R.string.note_copied, Toast.LENGTH_SHORT).show()
 }

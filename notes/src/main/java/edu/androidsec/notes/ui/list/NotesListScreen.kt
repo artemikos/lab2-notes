@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -216,7 +217,7 @@ private fun NoteRow(
                     overflow = TextOverflow.Ellipsis,
                 )
 
-                if (note.body.isNotBlank()) {
+                if (!note.isSecret && note.body.isNotBlank()) {
                     Text(
                         text = note.body,
                         style = MaterialTheme.typography.bodyMedium,
@@ -225,7 +226,9 @@ private fun NoteRow(
                     )
                 }
             }
-
+            if (note.isSecret) {
+                Icon(Icons.Filled.Lock, contentDescription = stringResource(R.string.note_secret_label))
+            }
             IconButton(onClick = onDelete) {
                 Icon(
                     Icons.Filled.Delete,
