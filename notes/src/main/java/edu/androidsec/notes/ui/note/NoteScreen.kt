@@ -55,23 +55,45 @@ import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import kotlinx.coroutines.flow.collect
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 
 @Composable
-fun NoteScreen(noteId: Long, onBack: () -> Unit) {
+fun NoteScreen(
+    noteId: Long,
+    onBack: () -> Unit,
+    snackbarHostState: SnackbarHostState,
+) {
     val context = LocalContext.current
     val container = context.appContainer
+    val scope = rememberCoroutineScope()
+    val deletionManager = container.pendingDeletionManager
+
     val viewModel: NoteViewModel = viewModel(key = "note-$noteId") {
-        NoteViewModel(noteId, container.notesRepository, container.photoStore, container.reminderScheduler)
+        NoteViewModel(
+            noteId,
+            container.notesRepository,
+            container.photoStore,
+            container.reminderScheduler
+        )
     }
+
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    val requestNotificationPermission = rememberNotificationPermission(onGranted = viewModel::scheduleReminder)
+    val requestNotificationPermission =
+        rememberNotificationPermission(onGranted = viewModel::scheduleReminder)
+
     val pickPhoto = rememberPhotoPicker(onPicked = viewModel::onPhotoPicked)
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
-                is NoteEvent.Message -> Toast.makeText(context, event.resId, Toast.LENGTH_SHORT).show()
+                is NoteEvent.Message ->
+                    Toast.makeText(context, event.resId, Toast.LENGTH_SHORT).show()
+
                 NoteEvent.Close -> onBack()
             }
         }
@@ -81,7 +103,37 @@ fun NoteScreen(noteId: Long, onBack: () -> Unit) {
         state = state,
         photoStore = container.photoStore,
         onBack = onBack,
-        onDelete = viewModel::delete,
+        onDelete = {
+            if (state.isNew) {
+                onBack()
+            } else {
+                scope.launch {
+                    val completion = deletionManager.scheduleDelete(noteId)
+
+                    val snackbarJob = launch {
+                        val result = snackbarHostState.showSnackbar(
+                            message = "Заметка удалена",
+                            actionLabel = "Отменить",
+                            withDismissAction = true,
+                            duration = SnackbarDuration.Indefinite
+                        )
+
+                        if (result == SnackbarResult.ActionPerformed) {
+                            deletionManager.undoDelete(noteId)
+                        }
+                    }
+
+                    val deleted = completion.await()
+
+                    if (deleted) {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        onBack()
+                    }
+
+                    snackbarJob.join()
+                }
+            }
+        },
         onTitleChange = viewModel::onTitleChange,
         onBodyChange = viewModel::onBodyChange,
         onTagsChange = viewModel::onTagsChange,
@@ -89,7 +141,9 @@ fun NoteScreen(noteId: Long, onBack: () -> Unit) {
         onRemovePhoto = viewModel::removePhoto,
         onSave = viewModel::save,
         onRemind = requestNotificationPermission,
-        onShare = { ShareNote.shareNoteAsFile(context, state.toNote()) },
+        onShare = {
+            ShareNote.shareNoteAsFile(context, state.toNote())
+        },
     )
 }
 

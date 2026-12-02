@@ -3,6 +3,7 @@ package edu.androidsec.notes
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.Context
 import edu.androidsec.notes.di.AppContainer
 import edu.androidsec.notes.reminder.ReminderScheduler
 
@@ -13,9 +14,9 @@ class NotesApp : Application() {
     override fun onCreate() {
         super.onCreate()
         createReminderChannel()
+        container.pendingDeletionManager.restorePendingDeletions()
     }
 
-    /** Канал уведомлений создаётся один раз при старте; id канала фиксирован заданием. */
     private fun createReminderChannel() {
         val channel = NotificationChannel(
             ReminderScheduler.CHANNEL_ID,
@@ -27,7 +28,5 @@ class NotesApp : Application() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 }
-
-/** Доступ к контейнеру из Activity, ресивера и провайдера. */
-val android.content.Context.appContainer: AppContainer
+val Context.appContainer: AppContainer
     get() = (applicationContext as NotesApp).container

@@ -26,4 +26,12 @@ class AppContainer(context: Context) {
     val photoStore: PhotoStore by lazy { PhotoStore(appContext) }
 
     val reminderScheduler: ReminderScheduler by lazy { ReminderScheduler(appContext, appScope) }
+
+    val pendingDeletionManager by lazy {
+        PendingDeletionManager(
+            context = appContext,
+            repository = notesRepository,
+            appScope = appScope,
+        )
+    }
 }

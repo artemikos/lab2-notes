@@ -1,3 +1,4 @@
+
 package edu.androidsec.notes.ui.list
 
 import androidx.compose.foundation.clickable
@@ -22,10 +23,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -39,18 +44,59 @@ import edu.androidsec.notes.R
 import edu.androidsec.notes.appContainer
 import edu.androidsec.notes.domain.Note
 import edu.androidsec.notes.ui.navigation.NoteRoute
+import kotlinx.coroutines.launch
 
 @Composable
-fun NotesListScreen(onOpenNote: (Long) -> Unit, onSearch: () -> Unit) {
+fun NotesListScreen(
+    onOpenNote: (Long) -> Unit,
+    onSearch: () -> Unit,
+    snackbarHostState: SnackbarHostState,
+) {
     val container = LocalContext.current.appContainer
-    val viewModel: NotesListViewModel = viewModel { NotesListViewModel(container.notesRepository) }
+
+    val viewModel: NotesListViewModel = viewModel {
+        NotesListViewModel(container.notesRepository)
+    }
+
     val notes by viewModel.notes.collectAsStateWithLifecycle()
+    val pendingIds by container.pendingDeletionManager.pendingIds.collectAsStateWithLifecycle()
+
+    val scope = rememberCoroutineScope()
+
+    fun deleteNote(id: Long) {
+        scope.launch {
+            val completion = container.pendingDeletionManager.scheduleDelete(id)
+
+            val snackbarJob = launch {
+                val result = snackbarHostState.showSnackbar(
+                    message = "Заметка удалена",
+                    actionLabel = "Отменить",
+                    withDismissAction = true,
+                    duration = SnackbarDuration.Indefinite,
+                )
+
+                if (result == SnackbarResult.ActionPerformed) {
+                    container.pendingDeletionManager.undoDelete(id)
+                }
+            }
+
+            val deleted = completion.await()
+
+            if (deleted) {
+                snackbarHostState.currentSnackbarData?.dismiss()
+            }
+
+            snackbarJob.join()
+        }
+    }
 
     NotesListContent(
-        notes = notes,
+        notes = notes?.filterNot { it.id in pendingIds },
         onOpen = onOpenNote,
-        onAdd = { onOpenNote(NoteRoute.NEW_NOTE_ID) },
-        onDelete = viewModel::delete,
+        onAdd = {
+            onOpenNote(NoteRoute.NEW_NOTE_ID)
+        },
+        onDelete = ::deleteNote,
         onSearch = onSearch,
     )
 }
@@ -67,17 +113,25 @@ private fun NotesListContent(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.list_title)) },
+                title = {
+                    Text(stringResource(R.string.list_title))
+                },
                 actions = {
                     IconButton(onClick = onSearch) {
-                        Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.search_open))
+                        Icon(
+                            Icons.Filled.Search,
+                            contentDescription = stringResource(R.string.search_open),
+                        )
                     }
                 },
             )
         },
         floatingActionButton = {
             FloatingActionButton(onClick = onAdd) {
-                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.list_add))
+                Icon(
+                    Icons.Filled.Add,
+                    contentDescription = stringResource(R.string.list_add),
+                )
             }
         },
     ) { padding ->
@@ -87,27 +141,41 @@ private fun NotesListContent(
                 .padding(padding),
         ) {
             when {
-                notes == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                notes == null -> {
+                    CircularProgressIndicator(
+                        Modifier.align(Alignment.Center),
+                    )
+                }
 
-                notes.isEmpty() -> Text(
-                    text = stringResource(R.string.list_empty),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(32.dp),
-                )
+                notes.isEmpty() -> {
+                    Text(
+                        text = stringResource(R.string.list_empty),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(32.dp),
+                    ) }
 
-                else -> LazyColumn(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    items(notes, key = { it.id }) { note ->
-                        NoteRow(
-                            note = note,
-                            onClick = { onOpen(note.id) },
-                            onDelete = { onDelete(note.id) },
-                        )
+                else -> {
+                    LazyColumn(
+                        contentPadding = PaddingValues(
+                            horizontal = 16.dp,
+                            vertical = 8.dp,
+                        ),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        items(notes, key = { it.id }) { note ->
+                            NoteRow(
+                                note = note,
+                                onClick = {
+                                    onOpen(note.id)
+                                },
+                                onDelete = {
+                                    onDelete(note.id)
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -116,7 +184,11 @@ private fun NotesListContent(
 }
 
 @Composable
-private fun NoteRow(note: Note, onClick: () -> Unit, onDelete: () -> Unit) {
+private fun NoteRow(
+    note: Note,
+    onClick: () -> Unit,
+    onDelete: () -> Unit,
+) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -125,15 +197,25 @@ private fun NoteRow(note: Note, onClick: () -> Unit, onDelete: () -> Unit) {
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            modifier = Modifier.padding(
+                start = 16.dp,
+                end = 4.dp,
+                top = 8.dp,
+                bottom = 8.dp,
+            ),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f),
+            ) {
                 Text(
-                    text = note.title.ifBlank { stringResource(R.string.note_untitled) },
+                    text = note.title.ifBlank {
+                        "Без названия"
+                    },
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+
                 if (note.body.isNotBlank()) {
                     Text(
                         text = note.body,
@@ -143,8 +225,12 @@ private fun NoteRow(note: Note, onClick: () -> Unit, onDelete: () -> Unit) {
                     )
                 }
             }
+
             IconButton(onClick = onDelete) {
-                Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.list_delete))
+                Icon(
+                    Icons.Filled.Delete,
+                    contentDescription = stringResource(R.string.list_delete),
+                )
             }
         }
     }
