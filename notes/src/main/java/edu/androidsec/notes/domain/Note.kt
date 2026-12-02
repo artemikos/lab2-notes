@@ -8,6 +8,8 @@ data class Note(
     /** Абсолютный путь к копии фото во внутреннем хранилище приложения или null. */
     val photoPath: String? = null,
     val updatedAt: Long = 0L,
+    val tags: String = "",
+    val isSecret: Boolean = false,
 ) {
     val isNew: Boolean get() = id == 0L
 }

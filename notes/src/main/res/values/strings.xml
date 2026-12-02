@@ -13,6 +13,14 @@
     <string name="note_title_edit">Заметка</string>
     <string name="note_field_title">Заголовок</string>
     <string name="note_field_body">Текст</string>
+    <string name="note_field_tags">Теги</string>
+    <string name="note_title_hint">Не более 100 символов, одна строка</string>
+    <string name="note_body_hint">Не более 5000 символов</string>
+    <string name="note_tags_hint">До 5 тегов через пробел: a–z, 0–9, дефис; длина 1–20</string>
+    <string name="note_error_title_length">Заголовок не может быть длиннее 100 символов</string>
+    <string name="note_error_title_lines">Заголовок должен занимать одну строку</string>
+    <string name="note_error_body_length">Текст не может быть длиннее 5000 символов</string>
+    <string name="note_error_tags">Допустимо до 5 тегов длиной 1–20 символов: только a–z, 0–9 и дефис</string>
     <string name="note_back">Назад</string>
     <string name="note_save">Сохранить</string>
     <string name="note_delete">Удалить</string>

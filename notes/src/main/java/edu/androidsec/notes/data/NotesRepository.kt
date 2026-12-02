@@ -6,6 +6,11 @@ import edu.androidsec.notes.data.db.toEntity
 import edu.androidsec.notes.domain.Note
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import edu.androidsec.notes.domain.NoteInputValidator
+
+class NoteValidationException(
+    val errors: List<NoteInputValidator.Error>,
+) : IllegalArgumentException("Invalid note input: ${errors.joinToString()}")
 
 /** Порт доступа к заметкам. ViewModel-и зависят только от него. */
 interface NotesRepository {
@@ -24,6 +29,9 @@ class RoomNotesRepository(private val dao: NoteDao) : NotesRepository {
     override suspend fun get(id: Long): Note? = dao.getById(id)?.toDomain()
 
     override suspend fun save(note: Note): Long {
+        val errors = NoteInputValidator.validate(note.title, note.body, note.tags)
+        if (errors.isNotEmpty()) throw NoteValidationException(errors)
+
         val stamped = note.copy(updatedAt = System.currentTimeMillis())
         val rowId = dao.upsert(stamped.toEntity())
         return if (note.isNew) rowId else note.id

@@ -25,12 +25,14 @@ data class NoteUiState(
     val isLoading: Boolean = true,
     val title: String = "",
     val body: String = "",
+    val tags: String = "",
+    val isSecret: Boolean = false,
     val photoPath: String? = null,
     val isNotFound: Boolean = false,
 ) {
     val isNew: Boolean get() = noteId == 0L
 
-    fun toNote(): Note = Note(id = noteId, title = title, body = body, photoPath = photoPath)
+    fun toNote(): Note = Note(id = noteId, title = title, body = body, isSecret = isSecret, photoPath = photoPath)
 }
 
 /** Одноразовые события для экрана: показать сообщение или закрыть экран. */
@@ -64,11 +66,6 @@ class NoteViewModel(
         viewModelScope.launch {
             val note = repository.get(noteId)
             if (note == null) {
-                // TODO(ipc-3): заметки с таким id нет (например, deep link на удалённую заметку).
-                // Сейчас открывается пустой редактор, как будто заметка существует, и «Сохранить»
-                // создаст запись с чужим id. Нужно показать сообщение «Заметка не найдена»
-                // (строки note_not_found* уже есть) и не дать редактировать несуществующую запись.
-                // Потребуется поле в NoteUiState и ветка в NoteScreen.
                 _uiState.update { it.copy(isLoading = false, isNotFound = true) }
                 _events.send(NoteEvent.Message(R.string.note_not_found))
                 return@launch
@@ -78,6 +75,8 @@ class NoteViewModel(
                     isLoading = false,
                     title = note.title,
                     body = note.body,
+                    tags = note.tags,
+                    isSecret = note.isSecret,
                     photoPath = note.photoPath,
                 )
             }
@@ -85,9 +84,8 @@ class NoteViewModel(
     }
 
     fun onTitleChange(value: String) = _uiState.update { it.copy(title = value) }
-
     fun onBodyChange(value: String) = _uiState.update { it.copy(body = value) }
-
+    fun onTagsChange(value: String) = _uiState.update { it.copy(tags = value) }
     fun save() {
         if (_uiState.value.isNotFound) return
         viewModelScope.launch {

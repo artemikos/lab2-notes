@@ -46,6 +46,15 @@ import edu.androidsec.notes.photo.PhotoStore
 import edu.androidsec.notes.photo.rememberPhotoPicker
 import edu.androidsec.notes.reminder.rememberNotificationPermission
 import edu.androidsec.notes.share.ShareNote
+import edu.androidsec.notes.domain.NoteInputValidator
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import kotlinx.coroutines.flow.collect
 
 @Composable
 fun NoteScreen(noteId: Long, onBack: () -> Unit) {
@@ -56,7 +65,6 @@ fun NoteScreen(noteId: Long, onBack: () -> Unit) {
     }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    // Системные диалоги (разрешение, выбор фото) живут в UI; результат уходит во ViewModel.
     val requestNotificationPermission = rememberNotificationPermission(onGranted = viewModel::scheduleReminder)
     val pickPhoto = rememberPhotoPicker(onPicked = viewModel::onPhotoPicked)
 
@@ -76,6 +84,7 @@ fun NoteScreen(noteId: Long, onBack: () -> Unit) {
         onDelete = viewModel::delete,
         onTitleChange = viewModel::onTitleChange,
         onBodyChange = viewModel::onBodyChange,
+        onTagsChange = viewModel::onTagsChange,
         onAttachPhoto = pickPhoto,
         onRemovePhoto = viewModel::removePhoto,
         onSave = viewModel::save,
@@ -93,12 +102,79 @@ private fun NoteContent(
     onDelete: () -> Unit,
     onTitleChange: (String) -> Unit,
     onBodyChange: (String) -> Unit,
+    onTagsChange: (String) -> Unit,
     onAttachPhoto: () -> Unit,
     onRemovePhoto: () -> Unit,
     onSave: () -> Unit,
     onRemind: () -> Unit,
     onShare: () -> Unit,
 ) {
+    val titleState = rememberTextFieldState()
+    val bodyState = rememberTextFieldState()
+    val tagsState = rememberTextFieldState()
+    var titleError by remember { mutableStateOf<NoteInputValidator.Error?>(null) }
+    var bodyError by remember { mutableStateOf<NoteInputValidator.Error?>(null) }
+    var tagsError by remember { mutableStateOf<NoteInputValidator.Error?>(null) }
+
+    LaunchedEffect(state.title) {
+        if (titleState.text.toString() != state.title) {
+            titleState.edit { replace(0, length, state.title) }
+        }
+    }
+    LaunchedEffect(state.body) {
+        if (bodyState.text.toString() != state.body) {
+            bodyState.edit { replace(0, length, state.body) }
+        }
+    }
+    LaunchedEffect(state.tags) {
+        if (tagsState.text.toString() != state.tags) {
+            tagsState.edit { replace(0, length, state.tags) }
+        }
+    }
+
+    LaunchedEffect(titleState) {
+        snapshotFlow { titleState.text.toString() }.collect(onTitleChange)
+    }
+    LaunchedEffect(bodyState) {
+        snapshotFlow { bodyState.text.toString() }.collect(onBodyChange)
+    }
+    LaunchedEffect(tagsState) {
+        snapshotFlow { tagsState.text.toString() }.collect(onTagsChange)
+    }
+
+    val titleTransformation = remember {
+        InputTransformation {
+            val candidate = asCharSequence().toString()
+            val error = NoteInputValidator.validateTitle(candidate)
+            if (error != null) {
+                revertAllChanges()
+                titleError = error
+            } else {
+                titleError = null
+            }
+        }
+    }
+    val bodyTransformation = remember {
+        InputTransformation {
+            val error = NoteInputValidator.validateBody(asCharSequence().toString())
+            if (error != null) {
+                revertAllChanges()
+                bodyError = error
+            } else {
+                bodyError = null
+            }
+        }
+    }
+    val tagsTransformation = remember {
+        InputTransformation {
+            if (!NoteInputValidator.isTagsInputAllowed(asCharSequence().toString())) {
+                revertAllChanges()
+                tagsError = NoteInputValidator.Error.TAGS_INVALID
+            } else {
+                tagsError = null
+            }
+        }
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -146,17 +222,42 @@ private fun NoteContent(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     OutlinedTextField(
-                        value = state.title,
-                        onValueChange = onTitleChange,
+                        state = titleState,
+                        inputTransformation = titleTransformation,
                         label = { Text(stringResource(R.string.note_field_title)) },
-                        singleLine = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        isError = titleError != null,
+                        supportingText = {
+                            Text(
+                                titleError?.let { validationMessage(it) } ?: stringResource(R.string.note_title_hint),
+                            )
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedTextField(
-                        value = state.body,
-                        onValueChange = onBodyChange,
+                        state = bodyState,
+                        inputTransformation = bodyTransformation,
                         label = { Text(stringResource(R.string.note_field_body)) },
-                        minLines = 4,
+                        lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 4),
+                        isError = bodyError != null,
+                        supportingText = {
+                            Text(
+                                bodyError?.let { validationMessage(it) } ?: stringResource(R.string.note_body_hint),
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        state = tagsState,
+                        inputTransformation = tagsTransformation,
+                        label = { Text(stringResource(R.string.note_field_tags)) },
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        isError = tagsError != null,
+                        supportingText = {
+                            Text(
+                                tagsError?.let { validationMessage(it) } ?: stringResource(R.string.note_tags_hint),
+                            )
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
 
@@ -185,6 +286,14 @@ private fun NoteContent(
             }
         }
     }
+}
+
+@Composable
+private fun validationMessage(error: NoteInputValidator.Error): String = when (error) {
+    NoteInputValidator.Error.TITLE_TOO_LONG -> stringResource(R.string.note_error_title_length)
+    NoteInputValidator.Error.TITLE_MULTILINE -> stringResource(R.string.note_error_title_lines)
+    NoteInputValidator.Error.BODY_TOO_LONG -> stringResource(R.string.note_error_body_length)
+    NoteInputValidator.Error.TAGS_INVALID -> stringResource(R.string.note_error_tags)
 }
 
 @Composable
