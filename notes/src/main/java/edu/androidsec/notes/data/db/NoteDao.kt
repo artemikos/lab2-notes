@@ -24,24 +24,27 @@ interface NoteDao {
 
     @Query(
         "SELECT * FROM notes " +
-            "WHERE title LIKE '%' || :pattern || '%' ESCAPE '\\' " +
-            "OR body LIKE '%' || :pattern || '%' ESCAPE '\\' " +
+            "WHERE is_secret = 0 AND (" +
+            "title LIKE '%' || :pattern || '%' ESCAPE '\\' " +
+            "OR body LIKE '%' || :pattern || '%' ESCAPE '\\') " +
             "ORDER BY title COLLATE NOCASE ASC, id ASC"
     )
     fun searchByTitle(pattern: String): Flow<List<NoteEntity>>
 
     @Query(
         "SELECT * FROM notes " +
-            "WHERE title LIKE '%' || :pattern || '%' ESCAPE '\\' " +
-            "OR body LIKE '%' || :pattern || '%' ESCAPE '\\' " +
+            "WHERE is_secret = 0 AND (" +
+            "title LIKE '%' || :pattern || '%' ESCAPE '\\' " +
+            "OR body LIKE '%' || :pattern || '%' ESCAPE '\\') " +
             "ORDER BY updated_at DESC, id DESC"
     )
     fun searchNewest(pattern: String): Flow<List<NoteEntity>>
 
     @Query(
         "SELECT * FROM notes " +
-            "WHERE title LIKE '%' || :pattern || '%' ESCAPE '\\' " +
-            "OR body LIKE '%' || :pattern || '%' ESCAPE '\\' " +
+            "WHERE is_secret = 0 AND (" +
+            "title LIKE '%' || :pattern || '%' ESCAPE '\\' " +
+            "OR body LIKE '%' || :pattern || '%' ESCAPE '\\') " +
             "ORDER BY updated_at ASC, id ASC"
     )
     fun searchOldest(pattern: String): Flow<List<NoteEntity>>

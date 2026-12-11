@@ -32,7 +32,7 @@ data class NoteUiState(
 ) {
     val isNew: Boolean get() = noteId == 0L
 
-    fun toNote(): Note = Note(id = noteId, title = title, body = body, isSecret = isSecret, photoPath = photoPath)
+    fun toNote(): Note = Note(id = noteId, title = title, body = body, tags = tags, isSecret = isSecret, photoPath = photoPath)
 }
 
 /** Одноразовые события для экрана: показать сообщение или закрыть экран. */

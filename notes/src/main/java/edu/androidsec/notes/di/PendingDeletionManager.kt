@@ -31,7 +31,7 @@ class PendingDeletionManager(
     private val _pendingIds = MutableStateFlow(readPendingIds())
     val pendingIds: StateFlow<Set<Long>> = _pendingIds.asStateFlow()
 
-    private val jobs = mutableMapOf<Long, Job>()
+        private val jobs = mutableMapOf<Long, Job>()
     private val completions = mutableMapOf<Long, CompletableDeferred<Boolean>>()
 
     /**
